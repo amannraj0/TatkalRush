@@ -1,0 +1,68 @@
+# Full stack on one machine:  docker compose up --build   then open http://localhost:8080
+# Postgres + Redis + two API containers + background worker + the Go waiting-room gateway in front.
+# The web app runs separately with `npm run dev` (it proxies /api and /queue to :8080).
+name: tatkalrush
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql://tatkal:tatkal@postgres:5432/tatkal
+  REDIS_URL: redis://redis:6379/0
+  ADMISSION_SECRET: ${ADMISSION_SECRET:-local-dev-secret-change-me-0123456789abcdef}
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-dev-webhook-secret-0123456789}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@tatkalrush.dev}
+  COOKIE_SECURE: "false"
+  TRUSTED_PROXY_HOPS: "1"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tatkal
+      POSTGRES_PASSWORD: tatkal
+      POSTGRES_DB: tatkal
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tatkal"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      <<: *api-env
+      RUN_BACKGROUND: "false"   # the worker service below runs the reaper, outbox relay and consumers
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    deploy:
+      replicas: 2               # two stateless API containers; correctness lives in Postgres, not in memory
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "tatkalrush.worker"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  gateway:
+    build: ./gateway
+    environment:
+      LISTEN: ":8080"
+      UPSTREAM: http://api:8000
+      ADMISSION_SECRET: ${ADMISSION_SECRET:-local-dev-secret-change-me-0123456789abcdef}
+      ADMIT_PER_SECOND: "50"
+      RUSH_MODE: ${RUSH_MODE:-off}
+      COOKIE_SECURE: "false"
+    ports: ["8080:8080"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

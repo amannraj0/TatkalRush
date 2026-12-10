@@ -1,0 +1,9 @@
+# Used when Netlify builds from GitHub. Set API_ORIGIN in Site settings > Environment variables
+# to your Render URL (for example https://tatkalrush-api.onrender.com).
+[build]
+  base = "web"
+  command = "npm ci && npm run build && node scripts/netlify-redirects.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

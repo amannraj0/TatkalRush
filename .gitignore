@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Node
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Go
+/gateway/gateway
+/gateway/rushgen
+/gw
+/rushgen
+
+# Java
+clients/java/build/
+
+# Local and secrets
+.env
+.env.*
+!.env.example
+*.log
+rush.json
+.DS_Store
+.idea/
+.vscode/

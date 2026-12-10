@@ -1,0 +1,47 @@
+# Render Blueprint: the Python API + a free Redis-compatible Key Value store.
+# Postgres comes from Neon (free, does not expire): paste its *direct* (non-pooled) connection
+# string into DATABASE_URL when Render asks. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: tatkalrush-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install .
+    startCommand: uvicorn tatkalrush.app:create_app --factory --host 0.0.0.0 --port $PORT --no-server-header
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false               # Neon direct connection string, ending in ?sslmode=require
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tatkalrush-cache
+          property: connectionString
+      - key: ADMISSION_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false               # the account that may open /admin
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: RUN_BACKGROUND
+        value: "true"             # one free instance runs the reaper, relay and consumer in-process
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"                # Netlify's proxy + Render's load balancer
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "600"
+      - key: SEED_DAYS
+        value: "7"
+
+  - type: keyvalue
+    name: tatkalrush-cache
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction   # sessions, rate-limit buckets and the event stream must not be evicted
+    ipAllowList: []               # reachable only from services in this Render account
