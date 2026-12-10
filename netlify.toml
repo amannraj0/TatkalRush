@@ -1,5 +1,5 @@
-# Used when Netlify builds from GitHub. Set API_ORIGIN in Site settings > Environment variables
-# to your Render URL (for example https://tatkalrush-api.onrender.com).
+# Used when Netlify builds from the repository. API_ORIGIN is the Render URL of the Python API;
+# change it here (or override it in Site settings > Environment variables) if yours differs.
 [build]
   base = "web"
   command = "npm ci && npm run build && node scripts/netlify-redirects.mjs"
@@ -7,3 +7,4 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  API_ORIGIN = "https://tatkalrush-api.onrender.com"
