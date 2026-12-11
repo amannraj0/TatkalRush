@@ -1,5 +1,5 @@
 # TatkalRush waiting-room gateway — Go standard library only, so no module downloads.
-FROM golang:1.22-alpine AS build
+FROM golang:1.25-alpine AS build
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gateway ./cmd/gateway \
