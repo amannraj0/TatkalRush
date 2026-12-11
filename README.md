@@ -65,14 +65,14 @@ Indian Railways' Tatkal quota opens at 10:00 (AC) and 11:00 (non-AC) the day bef
 ## How it works
 
 ```mermaid
-flowchart LR
-    U([Visitor]) --> N[Netlify<br/>React + TypeScript]
-    N -- "/api/* (same origin)" --> G[Go gateway<br/>waiting room · admission tokens<br/>rate limit]
-    G --> A[Python API<br/>FastAPI · asyncpg]
-    A <--> P[(PostgreSQL<br/>seats · bookings<br/>payments · outbox)]
-    A <--> R[(Redis<br/>sessions · rate limits<br/>cache · event stream)]
-    A <--> PG[PayGate<br/>mock payments<br/>signed webhooks]
-    W[Background loops<br/>hold reaper · outbox relay<br/>stream consumer] --> P
+flowchart TB
+    U([Visitor]) --> N["Website<br/>React + TypeScript on Netlify"]
+    N -->|"/api"| G["Go gateway<br/>waiting room, rate limit"]
+    G --> A["Python API<br/>FastAPI + asyncpg"]
+    A <-->|payments| PG["PayGate<br/>signed webhooks"]
+    A --> P[("PostgreSQL<br/>berths, bookings, outbox")]
+    A --> R[("Redis<br/>sessions, cache, events")]
+    W["Background worker<br/>hold reaper, outbox relay"] --> P
     W --> R
 ```
 
