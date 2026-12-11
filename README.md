@@ -169,7 +169,7 @@ Measured on a 2-vCPU machine with everything (Postgres, Redis, API, gateway and 
 | [`backend/`](backend) | Python 3.12+ | Booking API: allocation, holds, waitlist, payments, events, Rush Lab |
 | [`gateway/`](gateway) | Go 1.22, standard library only | Waiting-room gateway and the `rushgen` load tester |
 | [`clients/java/`](clients/java) | Java 17, standard library only | SDK and command-line client |
-| [`web/`](web) | TypeScript, React 18, Vite | The website |
+| [`web/`](web) | TypeScript, React 19, Vite | The website |
 | [`docs/`](docs) | | Design, architecture, performance, testing, deployment, security |
 
 ## Run it locally
