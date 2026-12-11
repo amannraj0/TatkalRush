@@ -43,7 +43,7 @@ Either option works. Option A redeploys automatically on every push.
 1. https://app.netlify.com → **Add new site → Import an existing project → GitHub** → `TatkalRush`.
 2. Netlify reads [`netlify.toml`](../netlify.toml) (base `web`, build command and publish folder are filled in).
 3. `netlify.toml` sets `API_ORIGIN` to `https://tatkalrush-api.onrender.com`. If Render gave your API a different URL, change it there (or override it under **Environment variables**).
-4. Deploy. In **Site configuration → Change site name** choose `tatkalrush` if it is free, giving `https://tatkalrush.netlify.app`.
+4. Deploy. In **Site configuration → Change site name** pick a name, for example `tatkalrushh` (giving `https://tatkalrushh.netlify.app`).
 
 ### Option B: upload a folder
 

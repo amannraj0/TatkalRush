@@ -10,7 +10,7 @@ A full train-booking platform built around one hard problem: thousands of people
 ![Java](https://img.shields.io/badge/Java-client-ED8B00)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Live demo:** https://tatkalrush.netlify.app — no sign-up needed (you get a guest session). The free API server sleeps when idle, so the first request can take up to a minute; the site shows a banner while it wakes.
+**Live demo:** https://tatkalrushh.netlify.app — no sign-up needed (you get a guest session). The free API server sleeps when idle, so the first request can take up to a minute; the site shows a banner while it wakes.
 
 ![5,000 bots, 100 berths, zero sold twice](docs/screenshots/rush-lab.gif)
 
