@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in TatkalRush does not work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Page or endpoint
+      placeholder: e.g. /book or POST /api/bookings
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, PNR or request ID
+      description: The X-Request-ID response header helps find the matching server log.

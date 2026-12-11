@@ -5,9 +5,13 @@ strategy below must guarantee one thing: two passengers never get the same
 seat for overlapping parts of the journey. They differ in how they wait.
 
 skip_locked (default, pessimistic)
-    SELECT ... FOR UPDATE SKIP LOCKED. Each transaction locks the candidate
-    rows it will use; competing transactions skip locked rows instead of
-    queueing behind them, so a rush spreads across free seats with no waiting.
+    Choose the best berths from an unlocked read, then lock exactly those with
+    SELECT ... FOR UPDATE SKIP LOCKED; any that another booking grabbed first are
+    replaced by other free berths, again with SKIP LOCKED. Competing transactions
+    skip locked rows instead of queueing behind them, so a rush spreads across
+    free seats with no waiting. Only berths that will really be taken are ever
+    locked: locking spare candidates would make other users skip them and be
+    waitlisted while a berth was still free.
 
 optimistic
     Read candidates without locks, then UPDATE ... WHERE version = <read
@@ -98,31 +102,71 @@ ORDER BY (occupied_mask <> 0) DESC, coach_id, number
 LIMIT $5
 """
 
+# Any free berth not already ours, for passengers whose preferred berth was taken first.
+_FALLBACK = """
+SELECT id
+FROM seats
+WHERE run_id = $1 AND class = $2 AND quota = $3 AND (occupied_mask & $4) = 0 AND id <> ALL($6::bigint[])
+ORDER BY (occupied_mask <> 0) DESC, coach_id, number
+LIMIT $5
+FOR UPDATE SKIP LOCKED
+"""
+
+
+async def _take(con: asyncpg.Connection, ids: list[int], mask: int) -> None:
+    """Mark seats as occupied for the journey. The mask check is a safety net: if it ever matches fewer
+    rows than expected (for example a Redis lock that expired early) the whole booking is aborted."""
+    updated = await con.fetch(
+        "UPDATE seats SET occupied_mask = occupied_mask | $2, version = version + 1 "
+        "WHERE id = ANY($1::bigint[]) AND (occupied_mask & $2) = 0 RETURNING id",
+        ids,
+        mask,
+    )
+    if len(updated) != len(ids):
+        raise AllocationConflict("seat taken concurrently")
+
 
 async def allocate(con: asyncpg.Connection, want: Want, strategy: str) -> list[int | None]:
     """Allocate seats inside the caller's transaction. Returns a seat id or None (waitlist) per passenger."""
     n = len(want.prefs)
     limit = max(n * CANDIDATE_FACTOR, 8)
-    if strategy in ("skip_locked", "redis_lock"):
-        sql = _CANDIDATES + (" FOR UPDATE SKIP LOCKED" if strategy == "skip_locked" else "")
-        cands = await con.fetch(sql, want.run_id, want.cls, want.quota, want.mask, limit)
+    if strategy == "skip_locked":
+        # 1. Pick the best berths (group together, honour preferences) from an unlocked read.
+        cands = await con.fetch(_CANDIDATES, want.run_id, want.cls, want.quota, want.mask, limit)
+        picked = choose(cands, want)
+        wanted = [s for s in picked if s is not None]
+        got: set[int] = set()
+        if wanted:
+            # 2. Lock exactly those berths; ones another booking holds right now are skipped, not waited for.
+            rows = await con.fetch(
+                "SELECT id FROM seats WHERE id = ANY($1::bigint[]) AND (occupied_mask & $2) = 0 FOR UPDATE SKIP LOCKED",
+                wanted,
+                want.mask,
+            )
+            got = {r["id"] for r in rows}
+        result: list[int | None] = [s if s in got else None for s in picked]
+        missing = [i for i, s in enumerate(result) if s is None]
+        if missing:
+            # 3. Replace lost picks with any other free berth, still without waiting on anyone.
+            rows = await con.fetch(_FALLBACK, want.run_id, want.cls, want.quota, want.mask, len(missing), list(got))
+            for i, r in zip(missing, rows, strict=False):
+                result[i] = r["id"]
+        ids = [s for s in result if s is not None]
+        if ids:
+            await _take(con, ids, want.mask)
+        return result
+
+    if strategy == "redis_lock":
+        # The Redis lock already serialises this train class, so a plain read is enough.
+        cands = await con.fetch(_CANDIDATES, want.run_id, want.cls, want.quota, want.mask, limit)
         picked = choose(cands, want)
         ids = [s for s in picked if s is not None]
         if ids:
-            # The mask check is redundant for skip_locked (rows are locked) but protects redis_lock
-            # against a lock that expired early. If it ever matches fewer rows we abort.
-            updated = await con.fetch(
-                "UPDATE seats SET occupied_mask = occupied_mask | $2, version = version + 1 "
-                "WHERE id = ANY($1::bigint[]) AND (occupied_mask & $2) = 0 RETURNING id",
-                ids,
-                want.mask,
-            )
-            if len(updated) != len(ids):
-                raise AllocationConflict("seat taken concurrently")
+            await _take(con, ids, want.mask)
         return picked
 
     if strategy == "optimistic":
-        result: list[int | None] = [None] * n
+        result = [None] * n
         pending = list(range(n))
         for attempt in range(OPTIMISTIC_ROUNDS):
             cands = await con.fetch(

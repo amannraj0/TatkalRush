@@ -33,3 +33,6 @@ rush.json
 .DS_Store
 .idea/
 .vscode/
+.hypothesis/
+.coverage
+dump.rdb

@@ -84,7 +84,7 @@ All strategies run inside one database transaction per booking and are selectabl
 
 | Strategy | How | Trade-off |
 |---|---|---|
-| `skip_locked` (default) | `SELECT … FOR UPDATE SKIP LOCKED` over candidate berths in preference order; take the first that fit | Competing requests never wait on each other's rows; best throughput under contention |
+| `skip_locked` (default) | Choose the best berths from an unlocked read, lock exactly those with `FOR UPDATE SKIP LOCKED`, replace any lost pick with another free berth (also `SKIP LOCKED`) | Never waits and never retries; only berths really being taken are locked, so nobody is waitlisted while a berth is free |
 | `optimistic` | Read free berths without locks; `UPDATE … WHERE id=$1 AND version=$2`; retry on conflict | No locks held; retries rise sharply at 10:00 |
 | `redis_lock` | `SET key NX PX` per train-class, release by a Lua compare-and-delete | Simple and correct but serialises a class; slowest at peak |
 | `naive` | Read, then write, nothing in between | Broken on purpose. Refused unless `BENCHMARK_MODE` is on or the target is the Rush Lab sandbox train |

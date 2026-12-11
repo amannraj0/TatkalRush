@@ -240,7 +240,7 @@ async def test_rush_simulator_end_to_end(client):
             break
         await asyncio.sleep(0.1)
     assert st["status"] == "finished"
-    assert st["confirmed"] == 30 and st["double_booked"] == 0 and st["seats_sold"] == 30
+    assert st["confirmed"] == 30 and st["double_booked"] == 0 and st["seats_sold"] == 30, json.dumps(st)
     hist = (await client.get("/api/rush/history")).json()
     assert hist[0]["strategy"] == "skip_locked"
 
@@ -264,3 +264,30 @@ def test_admission_token_from_go_gateway_is_accepted():
     """Same vector as gateway/internal/waitroom TestCrossLanguageVector."""
     token = "q-vector.4102444800.f33dcde557d21768401bee7f65f28d8820d35348a770d434331392281a2bf99f"
     assert security.check_admission("cross-language-secret-0123456789abcdef", token, now=4102444000)
+
+
+async def test_schedule_quote_and_seat_map(client):
+    jd = datetime.now(IST).date() + timedelta(days=2)
+    found = (await client.get("/api/search", params={"from": "RNC", "to": "NDLS", "date": jd.isoformat()})).json()
+    train = next(t for t in found["trains"] if t["number"] == "90401")
+    run, a, b = train["run_id"], train["from"]["idx"], train["to"]["idx"]
+
+    sched = await client.get("/api/trains/90401")
+    assert sched.status_code == 200
+    stops = sched.json()["stops"]
+    assert stops[0]["station_code"] == "RNC" and [s["idx"] for s in stops] == sorted(s["idx"] for s in stops)
+    assert (await client.get("/api/trains/00000")).status_code == 404
+
+    q = await client.get(f"/api/runs/{run}/quote", params={"from": "RNC", "to": "NDLS", "class": "3A", "quota": "TQ"})
+    assert q.status_code == 200
+    quote = q.json()
+    assert quote["max_passengers"] == 4 and quote["availability"]["bookable"] is True
+    fare = quote["availability"]["fare"]
+    assert fare["tatkal"] > 0 and fare["gst"] > 0
+    assert fare["total"] == fare["base"] + fare["reservation"] + fare["tatkal"] + fare["gst"]
+
+    m = await client.get(f"/api/runs/{run}/seatmap", params={"class": "3A", "from_idx": a, "to_idx": b})
+    assert m.status_code == 200
+    seat_map = m.json()
+    assert seat_map["coaches"] and all(c["seats"] for c in seat_map["coaches"])
+    assert {s["quota"] for c in seat_map["coaches"] for s in c["seats"]} >= {"TQ", "GN"}

@@ -73,3 +73,17 @@ async def test_naive_strategy_really_double_books(pool, redis, user):
         if doubled:
             return
     pytest.fail("naive allocation never double-booked; the race test would not catch a real bug")
+
+
+@pytest.mark.parametrize("strategy", ["skip_locked", "optimistic", "redis_lock"])
+async def test_nobody_is_waitlisted_while_a_berth_is_free(pool, redis, user, strategy):
+    """Fairness, not just safety: many tight races where the last few berths are fought over.
+
+    Regression test: skip_locked once locked spare candidate berths it did not use, so a
+    concurrent user skipped them and was waitlisted although a berth stayed free.
+    """
+    for _ in range(12):
+        results, doubled, _ = await race(pool, redis, user, strategy, users=40, seats=6)
+        ok = [r for r in results if isinstance(r, dict)]
+        assert doubled == 0
+        assert sum(1 for r in ok if r["passengers"][0]["status"] == "CNF") == 6
