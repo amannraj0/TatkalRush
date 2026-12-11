@@ -100,7 +100,7 @@ sequenceDiagram
     end
     A-->>C: 201 Created (PNR, berth or WL number)
     C->>A: POST /pay, then PayGate sends a signed webhook
-    A->>DB: HELD → CONFIRMED (idempotent; refund if the hold already expired)
+    A->>DB: HELD → CONFIRMED, idempotent (refund if the hold already expired)
 ```
 
 Partial journeys share berths: each berth stores a **64-bit mask of occupied route segments**, so Ranchi→Gaya and Gaya→Delhi can use the same berth, and availability is one integer test inside the locked row. Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md) · Trade-offs and alternatives: [DESIGN.md](docs/DESIGN.md).
