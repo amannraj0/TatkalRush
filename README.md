@@ -17,7 +17,7 @@ A full train-booking platform built around one hard problem: **thousands of peop
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-<img src="docs/screenshots/rush-lab.gif" alt="Rush Lab: 2,000 bots race for 100 berths; every berth is sold exactly once" width="860">
+<img src="docs/screenshots/rush-lab-demo.gif" alt="Rush Lab: 2,000 bots race for 100 berths; every berth is sold exactly once" width="860">
 
 <sub>Rush Lab: 2,000 bots race for 100 berths. Afterwards the database is audited: 100 confirmed, 1,900 waitlisted in order, 0 sold twice.</sub>
 
